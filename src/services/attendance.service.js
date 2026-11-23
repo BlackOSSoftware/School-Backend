@@ -62,9 +62,19 @@ function toLocalDateKey(dateValue = new Date()) {
     throw new Error("Invalid date");
   }
 
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, "0");
-  const day = `${date.getDate()}`.padStart(2, "0");
+  // Use Asia/Kolkata (IST) explicitly so the server's system timezone does not
+  // affect date calculations. Keeps "today" consistent for Indian schools
+  // regardless of where the backend is hosted.
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
   return `${year}-${month}-${day}`;
 }
 
