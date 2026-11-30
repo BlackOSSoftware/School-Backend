@@ -32,7 +32,7 @@ export async function connectRedis() {
       url: redisUrl,
       socket: {
         connectTimeout: 3000,
-        reconnectStrategy: false,
+        reconnectStrategy: (retries) => Math.min(retries * 500, 5000),
       },
     });
 
@@ -67,24 +67,36 @@ export function isRedisEnabled() {
 
 export async function getCache(key) {
   if (!isRedisEnabled()) return null;
-  return redisClient.get(key);
+  try {
+    return await redisClient.get(key);
+  } catch {
+    return null;
+  }
 }
 
 export async function setCache(key, value, ttlSeconds = 120) {
   if (!isRedisEnabled()) return;
-  await redisClient.setEx(key, ttlSeconds, value);
+  try {
+    await redisClient.setEx(key, ttlSeconds, value);
+  } catch {
+    // cache write failure is non-fatal
+  }
 }
 
 export async function deleteCacheByPattern(pattern) {
   if (!isRedisEnabled()) return;
 
-  for await (const scannedKeys of redisClient.scanIterator({ MATCH: pattern, COUNT: 500 })) {
-    const keys = (Array.isArray(scannedKeys) ? scannedKeys : [scannedKeys])
-      .map((item) => String(item || "").trim())
-      .filter(Boolean);
+  try {
+    for await (const scannedKeys of redisClient.scanIterator({ MATCH: pattern, COUNT: 500 })) {
+      const keys = (Array.isArray(scannedKeys) ? scannedKeys : [scannedKeys])
+        .map((item) => String(item || "").trim())
+        .filter(Boolean);
 
-    if (keys.length > 0) {
-      await redisClient.del(...keys);
+      if (keys.length > 0) {
+        await redisClient.del(...keys);
+      }
     }
+  } catch {
+    // cache invalidation failure is non-fatal
   }
 }
