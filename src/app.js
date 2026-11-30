@@ -1,7 +1,9 @@
 import express from "express";
 import cors from "cors";
 import path from "node:path";
+import mongoose from "mongoose";
 import routes from "./routes/index.js";
+import { isRedisEnabled } from "./config/redis.js";
 
 const app = express();
 const fallbackOrigins = ["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"];
@@ -56,6 +58,19 @@ app.get("/", (req, res) => {
   res.status(200).json({
     status: "ok",
     message: "School Management API running",
+  });
+});
+
+app.get("/health", (req, res) => {
+  const mongoState = mongoose.connection.readyState;
+  const mongoLabels = { 0: "disconnected", 1: "connected", 2: "connecting", 3: "disconnecting" };
+  const healthy = mongoState === 1;
+
+  res.status(healthy ? 200 : 503).json({
+    status: healthy ? "ok" : "degraded",
+    mongo: mongoLabels[mongoState] || String(mongoState),
+    redis: isRedisEnabled() ? "connected" : "disabled",
+    uptime: Math.round(process.uptime()),
   });
 });
 

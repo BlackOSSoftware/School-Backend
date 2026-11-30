@@ -12,8 +12,11 @@ export async function connectDB() {
     await mongoose.connect(uri, {
       maxPoolSize: 50,
       minPoolSize: 5,
+      maxIdleTimeMS: 30000,
       serverSelectionTimeoutMS: 5000,
       socketTimeoutMS: 45000,
+      heartbeatFrequencyMS: 10000,
+      bufferTimeoutMS: 10000,
     });
 
     console.log('MongoDB connected');
